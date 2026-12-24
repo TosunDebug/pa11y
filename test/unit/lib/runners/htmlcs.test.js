@@ -216,6 +216,48 @@ describe('lib/runners/htmlcs', function() {
 
 		});
 
+		describe('when the standard is WCAG2AAA', function() {
+			const rules = ['mock-rule-1', 'mock-rule-2'];
+
+			beforeEach(function() {
+				options.standard = 'WCAG2AAA';
+				global.window.HTMLCS_WCAG2AAA = {sniffs: rules.slice()};
+			});
+
+			rules.forEach(rule => {
+				it(`preserves all AAA rules when adding ${rule}`, async function() {
+					options.rules = [rule];
+					const result = await runner.run(options, pa11y);
+
+					assert.deepEqual(global.window.HTMLCS_WCAG2AAA.sniffs, rules);
+					assert.deepEqual(result, resolvedValue);
+				});
+			});
+
+			[
+				['missing-rule'],
+				['mock-rule-1', 'missing-rule'],
+				['missing-rule', 'mock-rule-1']
+			].forEach(additionalRules => {
+				it(`rejects invalid AAA rules in ${additionalRules.join(', ')}`, async function() {
+					options.rules = additionalRules;
+					window.HTMLCS.process.resetHistory();
+					let rejectedError;
+
+					try {
+						await runner.run(options, pa11y);
+					} catch (error) {
+						rejectedError = error;
+					}
+
+					assert.instanceOf(rejectedError, Error);
+					assert.strictEqual(rejectedError.message, 'missing-rule is not a valid WCAG 2.1 rule');
+					assert.deepEqual(global.window.HTMLCS_WCAG2AAA.sniffs, rules);
+					assert.notCalled(window.HTMLCS.process);
+				});
+			});
+		});
+
 		describe('when the site is using AMD', function() {
 			let htmlcsModule;
 
